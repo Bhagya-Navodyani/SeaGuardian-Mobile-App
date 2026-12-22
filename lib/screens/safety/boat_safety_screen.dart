@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/boat_safety_assessment.dart';
 import '../../models/project_module.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/stat_card.dart';
@@ -39,7 +40,7 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
           ],
         ),
         content: const Text(
-          'This will immediately transmit an emergency distress packet over SX1278 LoRa and ESP-NOW to all nearby vessels and coastal radar stations.\n\n'
+          'This prepares a local emergency request. Actual transmission requires the Communication subsystem.\n\n'
           'Vessel: BOAT-001\n'
           'Coordinates: 6.9271° N, 79.8612° E',
           style: TextStyle(fontSize: 13, height: 1.4),
@@ -59,7 +60,7 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   backgroundColor: AppTheme.statusDanger,
-                  content: Text('Distress Beacon Active: 6.9271° N, 79.8612° E'),
+                  content: Text('SOS request prepared locally. Not transmitted.'),
                 ),
               );
             },
@@ -74,6 +75,22 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
   @override
   Widget build(BuildContext context) {
     final module = ProjectModule.allModules[0];
+    final assessment = BoatSafetyAssessment(
+      tiltAngleDegrees: _tiltAngle,
+      waterLeakDetected: _waterLeak,
+    );
+    final isEmergency = _sosTriggered ||
+        assessment.severity == BoatSafetySeverity.emergency;
+    final statusColor = switch (assessment.severity) {
+      BoatSafetySeverity.normal => AppTheme.statusGreen,
+      BoatSafetySeverity.warning => AppTheme.statusWarning,
+      BoatSafetySeverity.emergency => AppTheme.statusDanger,
+    };
+    final statusBackground = switch (assessment.severity) {
+      BoatSafetySeverity.normal => AppTheme.statusGreenLight,
+      BoatSafetySeverity.warning => AppTheme.statusWarningLight,
+      BoatSafetySeverity.emergency => AppTheme.statusDangerLight,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -97,10 +114,11 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _sosTriggered ? AppTheme.statusDangerLight : AppTheme.statusGreenLight,
+                color: _sosTriggered ? AppTheme.statusDangerLight : statusBackground,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: _sosTriggered ? AppTheme.statusDanger.withValues(alpha: 0.3) : AppTheme.statusGreen.withValues(alpha: 0.3),
+                  color: (_sosTriggered ? AppTheme.statusDanger : statusColor)
+                      .withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -108,11 +126,15 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: _sosTriggered ? AppTheme.statusDanger : AppTheme.statusGreen,
+                      color: _sosTriggered ? AppTheme.statusDanger : statusColor,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      _sosTriggered ? Icons.warning_rounded : Icons.check_circle_rounded,
+                      isEmergency
+                          ? Icons.warning_rounded
+                          : assessment.severity == BoatSafetySeverity.warning
+                              ? Icons.warning_amber_rounded
+                              : Icons.check_circle_rounded,
                       color: Colors.white,
                       size: 22,
                     ),
@@ -123,19 +145,25 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _sosTriggered ? 'SOS Beacon Active' : 'All Systems Normal',
+                          _sosTriggered ? 'SOS Request Prepared' : assessment.title,
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: _sosTriggered ? AppTheme.statusDanger : const Color(0xFF065F46),
+                            color: _sosTriggered
+                                ? AppTheme.statusDanger
+                                : statusColor,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _sosTriggered ? 'Transmitting distress coordinates to fleet' : 'Boat is operating safely',
+                          _sosTriggered
+                              ? 'Broadcast requires Communication integration'
+                              : assessment.message,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: _sosTriggered ? AppTheme.statusDanger : const Color(0xFF047857),
+                            color: _sosTriggered
+                                ? AppTheme.statusDanger
+                                : statusColor,
                           ),
                         ),
                       ],
@@ -169,9 +197,13 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
                   iconColor: const Color(0xFF10B981),
                   title: 'Boat Tilt',
                   value: '$_tiltAngle°',
-                  status: _tiltAngle < 15 ? 'Normal' : 'High Tilt',
-                  statusColor: _tiltAngle < 15 ? AppTheme.statusGreen : AppTheme.statusDanger,
-                  statusBgColor: _tiltAngle < 15 ? AppTheme.statusGreenLight : AppTheme.statusDangerLight,
+                    status: assessment.hasHighTilt ? 'High Tilt' : 'Normal',
+                    statusColor: assessment.hasHighTilt
+                      ? AppTheme.statusWarning
+                      : AppTheme.statusGreen,
+                    statusBgColor: assessment.hasHighTilt
+                      ? AppTheme.statusWarningLight
+                      : AppTheme.statusGreenLight,
                 ),
                 StatCard(
                   icon: Icons.water_drop_rounded,
@@ -232,7 +264,7 @@ class _BoatSafetyScreenState extends State<BoatSafetyScreen> {
                           ),
                         ),
                         Text(
-                          'Tap or press & hold for 3 seconds',
+                          'Tap to prepare an emergency request',
                           style: TextStyle(
                             fontSize: 11,
                             color: Colors.white70,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sea_guardian_app/models/fish_storage_assessment.dart';
 import 'package:sea_guardian_app/screens/storage/fish_storage_screen.dart';
 
 void main() {
@@ -36,5 +37,47 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('AI Spoilage Risk Projection'), findsNothing);
+  });
+
+  testWidgets('shows a critical assessment for a supplied hot reading', (
+    tester,
+  ) async {
+    final sampledAt = DateTime.now();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FishStorageScreen(
+          reading: FishStorageReading(
+            temperatureCelsius: 8,
+            humidityPercent: 68,
+            carbonMonoxidePpm: 12,
+            lidClosed: true,
+            sampledAt: sampledAt,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Storage temperature critical'), findsOneWidget);
+    expect(find.text('Critical'), findsOneWidget);
+    expect(find.textContaining('Reading supplied by app'), findsOneWidget);
+  });
+
+  testWidgets('shows stale supplied readings as stale, not good', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FishStorageScreen(
+          reading: FishStorageReading(
+            temperatureCelsius: 2.8,
+            sampledAt: DateTime.now().subtract(const Duration(minutes: 3)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Storage data is stale'), findsOneWidget);
+    expect(find.text('Stale'), findsOneWidget);
+    expect(find.text('Storage conditions normal'), findsNothing);
   });
 }

@@ -10,7 +10,9 @@ import '../../widgets/viva_info_dialog.dart';
 /// Subsystem: Cargo Hold Cold Chain & Spoilage AI
 /// Hardware: DS18B20 Waterproof Temp Sensor, DHT22 Humidity, MQ-7 / MQ-135 Gas Sensor, Magnetic Reed Switch.
 class FishStorageScreen extends StatefulWidget {
-  const FishStorageScreen({super.key});
+  final FishStorageReading? reading;
+
+  const FishStorageScreen({super.key, this.reading});
 
   @override
   State<FishStorageScreen> createState() => _FishStorageScreenState();
@@ -31,11 +33,16 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
   @override
   Widget build(BuildContext context) {
     final module = ProjectModule.allModules[2];
-    final reading = _demoReading;
+    final usesDemoReading = widget.reading == null;
+    final reading = widget.reading ?? _demoReading;
     final assessment = FishStorageAssessment.fromReading(
       reading,
       now: DateTime.now(),
     );
+    final sampledAt = reading.sampledAt;
+    final sampledAtLabel = sampledAt == null
+        ? 'Update time unavailable'
+        : 'Updated ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(sampledAt.toLocal()))}';
     final statusColor = switch (assessment.status) {
       FishStorageStatus.good => AppTheme.statusGreen,
       FishStorageStatus.warning ||
@@ -75,18 +82,28 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFCBD5E1)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.science_outlined, color: Color(0xFF475569)),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Demo readings · Not connected to storage sensors',
+                        usesDemoReading
+                          ? 'Demo readings · Not connected to storage sensors'
+                          : 'Reading supplied by app · sensor connection unverified',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF475569),
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    sampledAtLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -189,7 +206,7 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                         : '${reading.humidityPercent} %',
                     status: reading.humidityPercent == null
                         ? 'No data'
-                        : 'Demo',
+                        : usesDemoReading ? 'Demo' : 'Reading',
                     statusColor: AppTheme.textSecondary,
                     statusBgColor: const Color(0xFFF1F5F9),
                   ),
@@ -202,7 +219,7 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                         : '${reading.carbonMonoxidePpm} ppm',
                     status: reading.carbonMonoxidePpm == null
                         ? 'No data'
-                        : 'Demo',
+                        : usesDemoReading ? 'Demo' : 'Reading',
                     statusColor: AppTheme.textSecondary,
                     statusBgColor: const Color(0xFFF1F5F9),
                   ),
@@ -215,7 +232,9 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                         : reading.lidClosed! ? 'Closed' : 'Open',
                     status: reading.lidClosed == null
                         ? 'No data'
-                        : reading.lidClosed! ? 'Demo' : 'Check',
+                        : reading.lidClosed!
+                          ? usesDemoReading ? 'Demo' : 'Reading'
+                          : 'Check',
                     statusColor: reading.lidClosed == false
                         ? AppTheme.statusWarning
                         : AppTheme.textSecondary,

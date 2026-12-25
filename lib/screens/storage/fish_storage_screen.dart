@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/fish_storage_assessment.dart';
 import '../../models/project_module.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_trend_chart.dart';
@@ -17,10 +18,38 @@ class FishStorageScreen extends StatefulWidget {
 
 class _FishStorageScreenState extends State<FishStorageScreen> {
   int _selectedTabIndex = 0; // 0 = Live Data, 1 = Prediction
+  late final DateTime _demoSampledAt = DateTime.now();
+
+  FishStorageReading get _demoReading => FishStorageReading(
+    temperatureCelsius: 2.8,
+    humidityPercent: 68,
+    carbonMonoxidePpm: 12,
+    lidClosed: true,
+    sampledAt: _demoSampledAt,
+  );
 
   @override
   Widget build(BuildContext context) {
     final module = ProjectModule.allModules[2];
+    final reading = _demoReading;
+    final assessment = FishStorageAssessment.fromReading(
+      reading,
+      now: DateTime.now(),
+    );
+    final statusColor = switch (assessment.status) {
+      FishStorageStatus.good => AppTheme.statusGreen,
+      FishStorageStatus.warning ||
+      FishStorageStatus.stale ||
+      FishStorageStatus.unavailable => AppTheme.statusWarning,
+      FishStorageStatus.critical => AppTheme.statusDanger,
+    };
+    final statusBackground = switch (assessment.status) {
+      FishStorageStatus.good => AppTheme.statusGreenLight,
+      FishStorageStatus.warning ||
+      FishStorageStatus.stale ||
+      FishStorageStatus.unavailable => AppTheme.statusWarningLight,
+      FishStorageStatus.critical => AppTheme.statusDangerLight,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -38,6 +67,32 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.science_outlined, color: Color(0xFF475569)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Demo readings · Not connected to storage sensors',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // Segmented Tab Switcher (Live Data vs Prediction)
             Container(
@@ -107,42 +162,66 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
                 childAspectRatio: 1.45,
-                children: const [
+                children: [
                   StatCard(
                     icon: Icons.thermostat_rounded,
                     iconColor: Color(0xFFEF4444),
                     title: 'Temperature',
-                    value: '2.8 °C',
-                    status: 'Good',
-                    statusColor: AppTheme.statusGreen,
-                    statusBgColor: AppTheme.statusGreenLight,
+                    value: reading.temperatureCelsius == null
+                        ? 'Unavailable'
+                        : '${reading.temperatureCelsius} °C',
+                    status: switch (assessment.status) {
+                      FishStorageStatus.good => 'Good',
+                      FishStorageStatus.warning => 'Check',
+                      FishStorageStatus.critical => 'Critical',
+                      FishStorageStatus.stale => 'Stale',
+                      FishStorageStatus.unavailable => 'Unavailable',
+                    },
+                    statusColor: statusColor,
+                    statusBgColor: statusBackground,
                   ),
                   StatCard(
                     icon: Icons.water_drop_rounded,
                     iconColor: Color(0xFF0284C7),
                     title: 'Humidity',
-                    value: '68 %',
-                    status: 'Good',
-                    statusColor: AppTheme.statusGreen,
-                    statusBgColor: AppTheme.statusGreenLight,
+                    value: reading.humidityPercent == null
+                        ? 'Unavailable'
+                        : '${reading.humidityPercent} %',
+                    status: reading.humidityPercent == null
+                        ? 'No data'
+                        : 'Demo',
+                    statusColor: AppTheme.textSecondary,
+                    statusBgColor: const Color(0xFFF1F5F9),
                   ),
                   StatCard(
                     icon: Icons.lock_outline_rounded,
                     iconColor: Color(0xFF64748B),
                     title: 'Gas Level (CO)',
-                    value: '12 ppm',
-                    status: 'Normal',
-                    statusColor: AppTheme.statusGreen,
-                    statusBgColor: AppTheme.statusGreenLight,
+                    value: reading.carbonMonoxidePpm == null
+                        ? 'Unavailable'
+                        : '${reading.carbonMonoxidePpm} ppm',
+                    status: reading.carbonMonoxidePpm == null
+                        ? 'No data'
+                        : 'Demo',
+                    statusColor: AppTheme.textSecondary,
+                    statusBgColor: const Color(0xFFF1F5F9),
                   ),
                   StatCard(
                     icon: Icons.inventory_2_rounded,
                     iconColor: Color(0xFF10B981),
                     title: 'Lid Status',
-                    value: 'Closed',
-                    status: 'Secure',
-                    statusColor: AppTheme.statusGreen,
-                    statusBgColor: AppTheme.statusGreenLight,
+                    value: reading.lidClosed == null
+                        ? 'Unavailable'
+                        : reading.lidClosed! ? 'Closed' : 'Open',
+                    status: reading.lidClosed == null
+                        ? 'No data'
+                        : reading.lidClosed! ? 'Demo' : 'Check',
+                    statusColor: reading.lidClosed == false
+                        ? AppTheme.statusWarning
+                        : AppTheme.textSecondary,
+                    statusBgColor: reading.lidClosed == false
+                        ? AppTheme.statusWarningLight
+                        : const Color(0xFFF1F5F9),
                   ),
                 ],
               ),
@@ -187,15 +266,17 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppTheme.statusGreenLight,
+                  color: statusBackground,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.3)),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
-                      Icons.verified_user_rounded,
-                      color: AppTheme.statusGreen,
+                      assessment.status == FishStorageStatus.good
+                          ? Icons.verified_user_rounded
+                          : Icons.warning_amber_rounded,
+                      color: statusColor,
                       size: 28,
                     ),
                     SizedBox(width: 14),
@@ -204,19 +285,26 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Fish Storage Condition: Good',
+                            assessment.title,
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF065F46),
+                              color: statusColor,
                             ),
                           ),
-                          SizedBox(height: 2),
                           Text(
-                            'Estimated Remaining Shelf Life: 3 - 4 days',
+                            assessment.detail,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Shelf-life estimate needs calibrated sensor history',
                             style: TextStyle(
-                              fontSize: 12.5,
-                              color: Color(0xFF047857),
+                              fontSize: 11.5,
+                              color: AppTheme.textSecondary,
                             ),
                           ),
                         ],
@@ -238,12 +326,12 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'AI Spoilage Risk Projection',
+                      'Illustrative Spoilage Projection',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Predicted quality degradation curve based on ice melting rate, opening frequency, and volatile gas build-up.',
+                      'Preview only. This curve is not calculated from sensor readings.',
                       style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B), height: 1.4),
                     ),
                     const SizedBox(height: 16),
@@ -270,7 +358,7 @@ class _FishStorageScreenState extends State<FishStorageScreen> {
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Recommendation: Add 20kg crushed ice before 06:00 PM to prolong freshness for an additional 48 hours.',
+                              'A shelf-life recommendation needs calibrated sensor history and a validated model.',
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
                             ),
                           ),

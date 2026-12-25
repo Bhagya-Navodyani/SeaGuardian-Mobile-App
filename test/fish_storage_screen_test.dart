@@ -7,9 +7,7 @@ void main() {
   testWidgets('labels sample sensor values and shows the assessed condition', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: FishStorageScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: FishStorageScreen()));
     await tester.pump();
 
     expect(
@@ -24,16 +22,16 @@ void main() {
   });
 
   testWidgets('marks the prediction chart as illustrative', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: FishStorageScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: FishStorageScreen()));
     await tester.pump();
     await tester.tap(find.text('Prediction'));
     await tester.pump();
 
     expect(find.text('Illustrative Spoilage Projection'), findsOneWidget);
     expect(
-      find.text('Preview only. This curve is not calculated from sensor readings.'),
+      find.text(
+        'Preview only. This curve is not calculated from sensor readings.',
+      ),
       findsOneWidget,
     );
     expect(find.text('AI Spoilage Risk Projection'), findsNothing);
@@ -59,11 +57,13 @@ void main() {
     await tester.pump();
 
     expect(find.text('Storage temperature critical'), findsOneWidget);
-    expect(find.text('Critical'), findsOneWidget);
+    expect(find.text('CRITICAL'), findsOneWidget);
     expect(find.textContaining('Reading supplied by app'), findsOneWidget);
   });
 
-  testWidgets('shows stale supplied readings as stale, not good', (tester) async {
+  testWidgets('shows stale supplied readings as stale, not good', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: FishStorageScreen(
@@ -77,7 +77,26 @@ void main() {
     await tester.pump();
 
     expect(find.text('Storage data is stale'), findsOneWidget);
-    expect(find.text('Stale'), findsOneWidget);
+    expect(find.text('STALE'), findsOneWidget);
     expect(find.text('Storage conditions normal'), findsNothing);
+  });
+
+  testWidgets('fits the metric cards on a narrow phone viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: FishStorageScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current temperature'), findsOneWidget);
+    expect(find.text('Humidity'), findsOneWidget);
+    expect(find.text('Gas Level (CO)'), findsOneWidget);
+    expect(find.text('Lid Status'), findsOneWidget);
+    final layoutException = tester.takeException();
+    expect(layoutException, isNull, reason: '$layoutException');
   });
 }
